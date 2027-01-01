@@ -97,7 +97,7 @@ def futures_metrics(symbol):
     ticker_rows = okx_get("/api/v5/market/ticker", {"instId":inst})
     if not oi_rows or not funding_rows or not ticker_rows:
         raise RuntimeError("OKX Futures metrics unavailable for this symbol")
-    return float(oi_rows[0]["oi"]), float(funding_rows[0]["fundingRate"]), float(ticker_rows[0]["last"])
+    return float(oi_rows[0]["oiUsd"]), float(funding_rows[0]["fundingRate"]), float(ticker_rows[0]["last"])
 
 def analyze(df):
     close = df.close
@@ -162,7 +162,7 @@ def scan(symbol, market):
         sl = t1 = t2 = t3 = None
     return {"Symbol":symbol, "Signal":signal, "Score":score, "Price":entry, "RSI 15m":rsi,
             "Vol x":vol, "Book imbalance":ob, "Trend up TFs":f"{trend_up}/4",
-            "Funding":funding, "Open interest":oi, "Stop (ref)":sl, "Target 1 (ref)":t1, "Target 2 (ref)":t2, "Target 3 (ref)":t3,
+            "Funding (%)":(funding * 100 if funding is not None else None), "Open interest (USD)":oi, "Stop (ref)":sl, "Target 1 (ref)":t1, "Target 2 (ref)":t2, "Target 3 (ref)":t3,
             "details":details, "mark":mark}
 
 market = st.sidebar.radio("Market", ["Spot", "Futures"])
