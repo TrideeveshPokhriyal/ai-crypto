@@ -14,13 +14,15 @@ SPOT_BASES = [
     "https://api4.binance.com",
     "https://data-api.binance.vision",
 ]
-FUTURES = "https://fapi.binance.com"
+FUTURES = "https://fapi.binance.com"  # Retained for reference; Futures data uses Bybit
+BYBIT = "https://api.bybit.com"
 INTERVALS = ["5m", "15m", "1h", "4h"]
+BYBIT_INTERVALS = {"5m": "5", "15m": "15", "1h": "60", "4h": "240"}
 DEFAULT_SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT"]
 
 st.set_page_config(page_title="AI Crypto Scanner", page_icon="📡", layout="wide")
 st.title("📡 AI Crypto Scanner")
-st.caption("Binance public market data • Spot + USDT-M Futures • Educational signal scanner")
+st.caption("Spot: Binance public data • Futures: Bybit USDT perpetual public data • Educational signal scanner")
 
 st.warning("Signals are rule-based research alerts, not financial advice or guaranteed predictions. Crypto is high risk. Start with paper trading; never connect withdrawal-enabled API keys.")
 
@@ -46,28 +48,49 @@ def get_json(url, params=None):
         f"All configured market-data endpoints failed. Last error: {last_error}"
     )
 
+def bybit_get(path, params):
+    response = requests.get(BYBIT + path, params=params, timeout=12)
+    response.raise_for_status()
+    payload = response.json()
+    if payload.get("retCode") != 0:
+        raise RuntimeError(f"Bybit API: {payload.get('retMsg', 'unknown error')}")
+    return payload["result"]
+
 def klines(symbol, interval, market, limit=180):
-    root = SPOT if market == "Spot" else FUTURES
-    path = "/api/v3/klines" if market == "Spot" else "/fapi/v1/klines"
-    raw = get_json(root + path, {"symbol": symbol, "interval": interval, "limit": limit})
-    cols = ["open_time","open","high","low","close","volume","close_time","qav","trades","taker_base","taker_quote","ignore"]
-    df = pd.DataFrame(raw, columns=cols)
+    if market == "Spot":
+        raw = get_json(SPOT + "/api/v3/klines", {"symbol": symbol, "interval": interval, "limit": limit})
+        cols = ["open_time","open","high","low","close","volume","close_time","qav","trades","taker_base","taker_quote","ignore"]
+        df = pd.DataFrame(raw, columns=cols)
+    else:
+        raw = bybit_get("/v5/market/kline", {"category":"linear", "symbol":symbol,
+                         "interval":BYBIT_INTERVALS[interval], "limit":limit})["list"]
+        raw = list(reversed(raw))
+        df = pd.DataFrame(raw, columns=["open_time","open","high","low","close","volume","turnover"])
     for c in ["open","high","low","close","volume"]:
         df[c] = pd.to_numeric(df[c], errors="coerce")
     return df
 
 def orderbook_imbalance(symbol, market):
-    root = SPOT if market == "Spot" else FUTURES
-    path = "/api/v3/depth" if market == "Spot" else "/fapi/v1/depth"
-    data = get_json(root + path, {"symbol": symbol, "limit": 20})
-    bid = sum(float(x[1]) for x in data["bids"])
-    ask = sum(float(x[1]) for x in data["asks"])
+    if market == "Spot":
+        data = get_json(SPOT + "/api/v3/depth", {"symbol": symbol, "limit": 20})
+        bids, asks = data["bids"], data["asks"]
+    else:
+        data = bybit_get("/v5/market/orderbook", {"category":"linear", "symbol":symbol, "limit":50})
+        bids, asks = data["b"], data["a"]
+    bid = sum(float(x[1]) for x in bids)
+    ask = sum(float(x[1]) for x in asks)
     return (bid - ask) / max(bid + ask, 1e-9)
 
 def futures_metrics(symbol):
-    oi = get_json(FUTURES + "/fapi/v1/openInterest", {"symbol": symbol})
-    prem = get_json(FUTURES + "/fapi/v1/premiumIndex", {"symbol": symbol})
-    return float(oi["openInterest"]), float(prem["lastFundingRate"]), float(prem["markPrice"])
+    oi_data = bybit_get("/v5/market/open-interest", {"category":"linear", "symbol":symbol, "intervalTime":"5min", "limit":1})
+    funding_data = bybit_get("/v5/market/funding/history", {"category":"linear", "symbol":symbol, "limit":1})
+    ticker_data = bybit_get("/v5/market/tickers", {"category":"linear", "symbol":symbol})
+    oi_rows = oi_data.get("list", [])
+    funding_rows = funding_data.get("list", [])
+    ticker_rows = ticker_data.get("list", [])
+    if not oi_rows or not funding_rows or not ticker_rows:
+        raise RuntimeError("Bybit Futures metrics unavailable for this symbol")
+    return float(oi_rows[0]["openInterest"]), float(funding_rows[0]["fundingRate"]), float(ticker_rows[0]["markPrice"])
 
 def analyze(df):
     close = df.close
@@ -141,7 +164,7 @@ symbols = [s.strip().upper() for s in symbols_text.split(",") if s.strip()]
 st.sidebar.caption("Use Binance USDT symbols, e.g. BTCUSDT")
 run = st.sidebar.button("🔎 Scan market", type="primary", use_container_width=True)
 
-st.markdown("**How it works:** 5m/15m/1h/4h EMA trend + 15m RSI/volume + order-book imbalance; Futures adds funding and open interest snapshot.")
+st.markdown("**How it works:** 5m/15m/1h/4h EMA trend + 15m RSI/volume + order-book imbalance; Futures uses Bybit USDT perpetual data for funding and open interest.")
 if run:
     results = []
     progress = st.progress(0)
