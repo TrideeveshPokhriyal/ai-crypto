@@ -5,6 +5,15 @@ import streamlit as st
 from datetime import datetime, timezone
 
 SPOT = "https://api.binance.com"
+SPOT_BASES = [
+    "https://api.binance.com",
+    "https://api-gcp.binance.com",
+    "https://api1.binance.com",
+    "https://api2.binance.com",
+    "https://api3.binance.com",
+    "https://api4.binance.com",
+    "https://data-api.binance.vision",
+]
 FUTURES = "https://fapi.binance.com"
 INTERVALS = ["5m", "15m", "1h", "4h"]
 DEFAULT_SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT"]
@@ -17,9 +26,25 @@ st.warning("Signals are rule-based research alerts, not financial advice or guar
 
 @st.cache_data(ttl=25, show_spinner=False)
 def get_json(url, params=None):
-    r = requests.get(url, params=params, timeout=12)
-    r.raise_for_status()
-    return r.json()
+    # Try official Binance Spot public-data endpoints if the primary host is unavailable.
+    if url.startswith(SPOT):
+        path = url[len(SPOT):]
+        candidates = [base + path for base in SPOT_BASES]
+    else:
+        candidates = [url]
+
+    last_error = None
+    for candidate in candidates:
+        try:
+            r = requests.get(candidate, params=params, timeout=12)
+            r.raise_for_status()
+            return r.json()
+        except requests.RequestException as exc:
+            last_error = exc
+
+    raise RuntimeError(
+        f"All configured market-data endpoints failed. Last error: {last_error}"
+    )
 
 def klines(symbol, interval, market, limit=180):
     root = SPOT if market == "Spot" else FUTURES
