@@ -134,27 +134,30 @@ def notify(symbol, result):
     t = [fmt(x) for x in result["targets"]]
     rr = "1:1 / 1:1.67 / 1:2.33"
     sweep_icon = "❌" if result["sweep"] == "None" else "⚠️"
+    side = "🔴 SHORT" if direction == "SHORT" else "🟢 LONG"
     body = (
-        f"{symbol} | {direction} | Score: {result['score']}\n"
-        f"! Signal Strength: {result['strength']}\n"
-        f"------------------------------\n"
-        f"Entry (mark): {fmt(result['entry'])}\n"
-        f"Stop Loss: {sl}\n"
-        f"Target 1: {t[0]}\n"
-        f"Target 2: {t[1]}\n"
-        f"Target 3: {t[2]}\n"
-        f"Risk/Reward approx: {rr}\n"
-        f"Trend up/down: {result['up']}/4 / {result['down']}/4\n"
-        f"RSI 15m: {result['rsi']:.1f} | Volume x: {result['volx']:.2f}\n"
-        f"{sweep_icon} Liquidity Sweep: {result['sweep']}\n"
-        f"Funding rate: {result['funding'] * 100:.6g}%\n"
-        f"Open Interest: ${result['oi']:,.2f} USD\n"
-        f"------------------------------\n"
-        "Rule-based research alert only. Verify live price; not a trade instruction."
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"{side}  •  {symbol}     {result['strength']}\n"
+        f"SCORE  {result['score']:+d}     R:R  {rr}\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"ENTRY       {fmt(result['entry'])}\n"
+        f"STOP LOSS   {sl}\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"🎯 TARGET 1  {t[0]}\n"
+        f"🎯 TARGET 2  {t[1]}\n"
+        f"🎯 TARGET 3  {t[2]}\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"TREND       ↑ {result['up']}/4  •  ↓ {result['down']}/4\n"
+        f"RSI 15m     {result['rsi']:.1f}   |   VOL {result['volx']:.2f}x\n"
+        f"{sweep_icon} SWEEP       {result['sweep']}\n"
+        f"FUNDING     {result['funding'] * 100:.6g}%\n"
+        f"OPEN INT.   ${result['oi']:,.2f} USD\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        "RESEARCH ALERT • Verify live price. Not a trade instruction."
     )
     response = session.post("https://ntfy.sh/" + TOPIC, data=body.encode("utf-8"),
-        headers={"Title": f"AI Crypto: {symbol} {direction}", "Priority":"high",
-                 "Content-Type": "text/plain; charset=utf-8",
+        headers={"Title": f"{'🔴' if direction == 'SHORT' else '🟢'} {symbol}  {direction}",
+                 "Priority":"high", "Content-Type":"text/plain; charset=utf-8",
                  "Tags":"chart_with_downwards_trend" if direction == "SHORT" else "chart_with_upwards_trend"},
         timeout=15)
     response.raise_for_status()
