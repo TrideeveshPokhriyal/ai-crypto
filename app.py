@@ -155,14 +155,14 @@ def scan(symbol, market):
     atr = float(tr.rolling(14).mean().iloc[-1])
     entry = details["15m"]["close"]
     if signal == "LONG":
-        sl, t1, t2 = entry - 1.5*atr, entry + 1.5*atr, entry + 2.5*atr
+        sl, t1, t2, t3 = entry - 1.5*atr, entry + 1.5*atr, entry + 2.5*atr, entry + 3.5*atr
     elif signal == "SHORT":
-        sl, t1, t2 = entry + 1.5*atr, entry - 1.5*atr, entry - 2.5*atr
+        sl, t1, t2, t3 = entry + 1.5*atr, entry - 1.5*atr, entry - 2.5*atr, entry - 3.5*atr
     else:
-        sl = t1 = t2 = None
+        sl = t1 = t2 = t3 = None
     return {"Symbol":symbol, "Signal":signal, "Score":score, "Price":entry, "RSI 15m":rsi,
             "Vol x":vol, "Book imbalance":ob, "Trend up TFs":f"{trend_up}/4",
-            "Funding":funding, "Open interest":oi, "Stop (ref)":sl, "Target 1 (ref)":t1, "Target 2 (ref)":t2,
+            "Funding":funding, "Open interest":oi, "Stop (ref)":sl, "Target 1 (ref)":t1, "Target 2 (ref)":t2, "Target 3 (ref)":t3,
             "details":details, "mark":mark}
 
 market = st.sidebar.radio("Market", ["Spot", "Futures"])
@@ -208,7 +208,7 @@ if run:
                     rows.append({"TF":tf,"Close":d["close"],"EMA20":d["ema20"],"EMA50":d["ema50"],"RSI":d["rsi"],"Volume x":d["volume_ratio"]})
                 st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
                 if x["Signal"] != "NO TRADE":
-                    st.write(f'Reference levels only — SL: {x["Stop (ref)"]:.6g}, T1: {x["Target 1 (ref)"]:.6g}, T2: {x["Target 2 (ref)"]:.6g}')
+                    st.write(f'Reference levels only — SL: {x["Stop (ref)"]:.6g}, T1: {x["Target 1 (ref)"]:.6g}, T2: {x["Target 2 (ref)"]:.6g}, T3: {x["Target 3 (ref)"]:.6g}')
                 else:
                     st.write("No clear confluence. Scanner is standing aside.")
 
@@ -267,7 +267,11 @@ if run:
                 c5.metric("Entry", f"{item['Price']:.8g}")
                 c6.metric("Stop Loss", f"{item['Stop (ref)']:.8g}")
                 st.write(f"Targets: T1 {item['Target 1 (ref)']:.8g} · T2 {item['Target 2 (ref)']:.8g}")
-                st.caption("T3 and exchange-specific liquidation/fee calculations are not currently available in this scanner sizing panel.")
+                targets = [item.get("Target 1 (ref)"), item.get("Target 2 (ref)"), item.get("Target 3 (ref)")]
+                target_returns = [((float(t)-entry_price)/entry_price if item["Signal"] == "LONG" else (entry_price-float(t))/entry_price) * plan["notional"] for t in targets if t is not None]
+                if target_returns:
+                    st.write("Estimated gross P/L at targets: " + " · ".join(f"T{i+1}: +{p:.4f} USDT" for i,p in enumerate(target_returns)))
+                st.caption("Gross estimates exclude fees, funding, slippage and exchange liquidation rules. Reference levels are not execution instructions.")
             for item, reason in rejected:
                 st.warning(f"{item['Symbol']} {item['Signal']} — SKIP: {reason}")
             if len(accepted) > 1:
