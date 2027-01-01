@@ -1,0 +1,151 @@
+import json
+import os
+import requests
+import pandas as pd
+from pathlib import Path
+
+OKX = "https://www.okx.com"
+TOPIC = "ai-crypto-alerts-7f3c91b8d2e64a5f"
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT"]
+TFS = {"5m": "5m", "15m": "15m", "1h": "1H", "4h": "4H"}
+STATE_FILE = Path("last_signals.json")
+session = requests.Session()
+session.headers.update({"User-Agent": "Mozilla/5.0 crypto-alert-scanner/1.0"})
+
+def get(path, params):
+    r = session.get(OKX + path, params=params, timeout=15)
+    r.raise_for_status()
+    data = r.json()
+    if data.get("code") != "0":
+        raise RuntimeError(data.get("msg", "OKX API error"))
+    return data.get("data", [])
+
+def inst(symbol):
+    return symbol[:-4] + "-USDT-SWAP"
+
+def candles(symbol, tf, limit=180):
+    rows = get("/api/v5/market/candles", {"instId": inst(symbol), "bar": TFS[tf], "limit": str(limit)})
+    rows = list(reversed(rows))
+    df = pd.DataFrame(rows, columns=["ts","open","high","low","close","vol","volCcy","volCcyQuote","confirm"])
+    for col in ["open","high","low","close","volCcy"]:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+    df = df[df["confirm"] == "1"].dropna()
+    if len(df) < 60:
+        raise RuntimeError("Not enough confirmed candles")
+    df["volume"] = df["volCcy"]
+    return df.reset_index(drop=True)
+
+def imbalance(symbol):
+    rows = get("/api/v5/market/books", {"instId": inst(symbol), "sz": "50"})
+    if not rows:
+        raise RuntimeError("Order book unavailable")
+    book = rows[0]
+    bid = sum(float(x[1]) for x in book["bids"])
+    ask = sum(float(x[1]) for x in book["asks"])
+    return (bid - ask) / max(bid + ask, 1e-9)
+
+def metrics(symbol):
+    i = inst(symbol)
+    oi = get("/api/v5/public/open-interest", {"instType":"SWAP", "instId":i})
+    fr = get("/api/v5/public/funding-rate", {"instId":i})
+    tk = get("/api/v5/market/ticker", {"instId":i})
+    if not oi or not fr or not tk:
+        raise RuntimeError("Funding/OI/ticker unavailable")
+    return float(oi[0]["oi"]), float(fr[0]["fundingRate"]), float(tk[0]["last"])
+
+def analyze(df):
+    close = df["close"]
+    e20 = close.ewm(span=20, adjust=False).mean()
+    e50 = close.ewm(span=50, adjust=False).mean()
+    delta = close.diff()
+    gain = delta.clip(lower=0).rolling(14).mean()
+    loss = (-delta.clip(upper=0)).rolling(14).mean()
+    rs = gain / loss.replace(0, float("nan"))
+    rsi = 100 - 100 / (1 + rs)
+    avg_vol = df["volume"].rolling(20).mean()
+    return {
+        "close": float(close.iloc[-1]),
+        "ema20": float(e20.iloc[-1]),
+        "ema50": float(e50.iloc[-1]),
+        "rsi": float(rsi.iloc[-1]) if pd.notna(rsi.iloc[-1]) else 50.0,
+        "volx": float(df["volume"].iloc[-1] / avg_vol.iloc[-1]) if pd.notna(avg_vol.iloc[-1]) and avg_vol.iloc[-1] else 1.0,
+    }
+
+def scan(symbol):
+    a = {tf: analyze(candles(symbol, tf)) for tf in TFS}
+    ob = imbalance(symbol)
+    oi, funding, mark = metrics(symbol)
+    up = sum(a[tf]["ema20"] > a[tf]["ema50"] for tf in TFS)
+    down = sum(a[tf]["ema20"] < a[tf]["ema50"] for tf in TFS)
+    rsi, vol = a["15m"]["rsi"], a["15m"]["volx"]
+    score = 2 if up >= 3 else (-2 if down >= 3 else 0)
+    score += 1 if rsi > 52 else (-1 if rsi < 48 else 0)
+    score += 1 if ob > .12 else (-1 if ob < -.12 else 0)
+    score += 1 if vol >= 1.5 else 0
+    score += -1 if funding > .001 else (1 if funding < -.001 else 0)
+    signal = "LONG" if score >= 3 else ("SHORT" if score <= -3 else "NO TRADE")
+    df = candles(symbol, "15m", 60)
+    prev_close = df["close"].shift()
+    tr = pd.concat([(df["high"]-df["low"]), (df["high"]-prev_close).abs(), (df["low"]-prev_close).abs()], axis=1).max(axis=1)
+    atr = float(tr.rolling(14).mean().iloc[-1])
+    entry = mark
+    if signal == "LONG":
+        sl = entry - 1.5 * atr
+        targets = [entry + 1.5*atr, entry + 2.5*atr, entry + 3.5*atr]
+    elif signal == "SHORT":
+        sl = entry + 1.5 * atr
+        targets = [entry - 1.5*atr, entry - 2.5*atr, entry - 3.5*atr]
+    else:
+        sl, targets = None, []
+    return {"signal":signal, "score":score, "entry":entry, "sl":sl, "targets":targets,
+            "rsi":rsi, "volx":vol, "oi":oi, "funding":funding, "up":up}
+
+def fmt(v):
+    return f"{v:.8g}"
+
+def notify(symbol, result):
+    direction = result["signal"]
+    sl = fmt(result["sl"])
+    t = [fmt(x) for x in result["targets"]]
+    rr = "1:1 / 1:1.67 / 1:2.33"
+    body = (
+        f"{symbol}  |  {direction}  |  Score {result['score']}\n"
+        f"Entry (mark): {fmt(result['entry'])}\n"
+        f"Stop Loss: {sl}\n"
+        f"Target 1: {t[0]}\nTarget 2: {t[1]}\nTarget 3: {t[2]}\n"
+        f"Risk/Reward approx: {rr}\n"
+        f"Trend up: {result['up']}/4 | RSI 15m: {result['rsi']:.1f} | Volume x: {result['volx']:.2f}\n"
+        f"Funding: {result['funding']:.6g} | Open interest: {result['oi']:.6g}\n"
+        "Rule-based research alert only. Verify live price; not a trade instruction."
+    )
+    response = session.post("https://ntfy.sh/" + TOPIC, data=body.encode("utf-8"),
+        headers={"Title": f"AI Crypto: {symbol} {direction}", "Priority":"high",
+                 "Tags":"chart_with_downwards_trend" if direction == "SHORT" else "chart_with_upwards_trend"},
+        timeout=15)
+    response.raise_for_status()
+
+def main():
+    try:
+        state = json.loads(STATE_FILE.read_text()) if STATE_FILE.exists() else {}
+    except Exception:
+        state = {}
+    changed = False
+    for symbol in SYMBOLS:
+        try:
+            result = scan(symbol)
+            signal = result["signal"]
+            previous = state.get(symbol, "NO TRADE")
+            if signal in ("LONG", "SHORT") and signal != previous:
+                notify(symbol, result)
+                print(f"Sent {symbol} {signal}")
+            elif signal == "NO TRADE" and previous != "NO TRADE":
+                print(f"{symbol} returned to NO TRADE")
+            state[symbol] = signal
+            changed = True
+        except Exception as exc:
+            print(f"{symbol}: ERROR: {exc}")
+    if changed:
+        STATE_FILE.write_text(json.dumps(state, indent=2) + "\n")
+
+if __name__ == "__main__":
+    main()
