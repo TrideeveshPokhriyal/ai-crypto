@@ -23,15 +23,16 @@ def get(path, params):
 def inst(symbol):
     return symbol[:-4] + "-USDT-SWAP"
 
-def candles(symbol, tf, limit=180):
+def candles(symbol, tf, limit=300):
     rows = get("/api/v5/market/candles", {"instId": inst(symbol), "bar": TFS[tf], "limit": str(limit)})
     rows = list(reversed(rows))
     df = pd.DataFrame(rows, columns=["ts","open","high","low","close","vol","volCcy","volCcyQuote","confirm"])
     for col in ["open","high","low","close","volCcy"]:
         df[col] = pd.to_numeric(df[col], errors="coerce")
-    df = df[df["confirm"] == "1"].dropna()
-    if len(df) < 60:
-        raise RuntimeError("Not enough confirmed candles")
+    df = df[df["confirm"].astype(str).str.strip() == "1"]
+    df = df.dropna(subset=["open", "high", "low", "close", "volCcy"])
+    if len(df) < 30:
+        raise RuntimeError(f"Not enough confirmed candles: {len(df)}")
     df["volume"] = df["volCcy"]
     return df.reset_index(drop=True)
 
