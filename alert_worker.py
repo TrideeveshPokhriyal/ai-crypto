@@ -84,8 +84,31 @@ def scan(symbol):
     score += 1 if ob > .12 else (-1 if ob < -.12 else 0)
     score += 1 if vol >= 1.5 else 0
     score += -1 if funding > .001 else (1 if funding < -.001 else 0)
-    signal = "LONG" if score >= 3 else ("SHORT" if score <= -3 else "NO TRADE")
-    df = candles(symbol, "15m", 60)
+
+    # A sweep occurs when a closed 15m candle briefly takes a recent
+    # 20-candle high/low, then closes back inside that prior range.
+    df = candles(symbol, "15m", 80)
+    prior = df.iloc[-21:-1]
+    last = df.iloc[-1]
+    prior_high = float(prior["high"].max())
+    prior_low = float(prior["low"].min())
+    bearish_sweep = float(last["high"]) > prior_high and float(last["close"]) < prior_high
+    bullish_sweep = float(last["low"]) < prior_low and float(last["close"]) > prior_low
+    sweep = "BEARISH" if bearish_sweep else ("BULLISH" if bullish_sweep else "None")
+    if bearish_sweep:
+        score -= 1
+    elif bullish_sweep:
+        score += 1
+
+    # Do not issue a directional alert against a fresh sweep/reversal clue.
+    signal = "LONG" if score >= 3 and not bearish_sweep else ("SHORT" if score <= -3 and not bullish_sweep else "NO TRADE")
+    if signal == "NO TRADE":
+        strength = "NO SIGNAL"
+    elif abs(score) >= 4 and max(up, down) >= 3 and vol >= 1.0:
+        strength = "STRONG"
+    else:
+        strength = "MEDIUM"
+
     prev_close = df["close"].shift()
     tr = pd.concat([(df["high"]-df["low"]), (df["high"]-prev_close).abs(), (df["low"]-prev_close).abs()], axis=1).max(axis=1)
     atr = float(tr.rolling(14).mean().iloc[-1])
@@ -98,9 +121,9 @@ def scan(symbol):
         targets = [entry - 1.5*atr, entry - 2.5*atr, entry - 3.5*atr]
     else:
         sl, targets = None, []
-    return {"signal":signal, "score":score, "entry":entry, "sl":sl, "targets":targets,
-            "rsi":rsi, "volx":vol, "oi":oi, "funding":funding, "up":up}
-
+    return {"signal":signal, "score":score, "strength":strength, "sweep":sweep,
+            "entry":entry, "sl":sl, "targets":targets, "rsi":rsi, "volx":vol,
+            "oi":oi, "funding":funding, "up":up, "down":down}
 def fmt(v):
     return f"{v:.8g}"
 
