@@ -170,6 +170,14 @@ symbols_text = st.sidebar.text_area("Symbols (comma separated)", ",".join(DEFAUL
 symbols = [s.strip().upper() for s in symbols_text.split(",") if s.strip()]
 st.sidebar.caption("Use Binance USDT symbols, e.g. BTCUSDT")
 run = st.sidebar.button("🔎 Scan market", type="primary", use_container_width=True)
+# Personal sizing inputs are manual; no exchange account/API access is used.
+st.sidebar.subheader("Personal Futures Risk Manager")
+futures_balance = st.sidebar.number_input("Available Futures balance (USDT)", min_value=0.0, value=0.0, step=1.0, help="Enter the USDT actually available in your USDS-M Futures wallet. Spot BTC is not included.")
+risk_pct = st.sidebar.number_input("Risk per trade (%)", min_value=0.1, max_value=1.0, value=0.5, step=0.1)
+max_positions = st.sidebar.selectbox("Maximum simultaneous positions", [1, 2], index=1)
+target_leverage = 2.0
+st.sidebar.caption("Calculator only: suggests up to 2x leverage. It never places orders.")
+
 
 st.markdown("**How it works:** 5m/15m/1h/4h EMA trend + 15m RSI/volume + order-book imbalance; Futures uses OKX USDT perpetual data for funding and open interest.")
 if run:
@@ -203,6 +211,69 @@ if run:
                     st.write(f'Reference levels only — SL: {x["Stop (ref)"]:.6g}, T1: {x["Target 1 (ref)"]:.6g}, T2: {x["Target 2 (ref)"]:.6g}')
                 else:
                     st.write("No clear confluence. Scanner is standing aside.")
+
+        # Portfolio sizing: rank signals, enforce portfolio risk budget, and never
+        # recommend a live position when the manually entered Futures balance is zero.
+        st.subheader("💼 Personal Trade Calculator & Multiple Signal Manager")
+        st.caption("Sizing is based on the scanner's reference entry/SL, your manually entered Futures balance, and a conservative 2x leverage ceiling. It is an estimate, not an order instruction.")
+        candidates = [x for x in results if x["Signal"] in ("LONG", "SHORT") and x.get("Stop (ref)") is not None]
+        candidates.sort(key=lambda x: abs(x["Score"]), reverse=True)
+        risk_budget = futures_balance * (risk_pct / 100.0)
+        portfolio_cap = futures_balance * 0.01
+        used_risk = 0.0
+        used_margin = 0.0
+        accepted = []
+        rejected = []
+        for item in candidates:
+            entry_price = float(item["Price"])
+            stop_price = float(item["Stop (ref)"])
+            stop_fraction = abs(stop_price - entry_price) / entry_price if entry_price else 0.0
+            if stop_fraction <= 0 or futures_balance <= 0:
+                rejected.append((item, "Futures balance is zero or stop distance is invalid"))
+                continue
+            trade_risk = min(risk_budget, portfolio_cap - used_risk)
+            if trade_risk <= 0:
+                rejected.append((item, "Portfolio risk cap reached"))
+                continue
+            notional = trade_risk / stop_fraction
+            margin = notional / target_leverage
+            if margin > futures_balance - used_margin:
+                rejected.append((item, "Insufficient available Futures balance at 2x"))
+                continue
+            if len(accepted) >= max_positions:
+                rejected.append((item, "Maximum simultaneous positions reached"))
+                continue
+            accepted.append({"item":item, "risk":trade_risk, "notional":notional, "margin":margin,
+                             "leverage":target_leverage, "stop_fraction":stop_fraction})
+            used_risk += trade_risk
+            used_margin += margin
+
+        if futures_balance <= 0:
+            st.warning("Futures balance is 0 USDT. Live suggested margin is 0; all signals are PAPER TRADE ONLY. Your Spot BTC holding is not counted.")
+        elif not candidates:
+            st.info("No directional signals right now. No position sizing to show.")
+        else:
+            st.metric("Portfolio planned risk", f"{used_risk:.4f} USDT", f"Cap: {portfolio_cap:.4f} USDT")
+            st.metric("Estimated margin reserved", f"{used_margin:.4f} USDT", f"Remaining: {max(0.0, futures_balance-used_margin):.4f} USDT")
+            for plan in accepted:
+                item = plan["item"]
+                st.markdown(f"**{item['Symbol']} — {item['Signal']} | Score {item['Score']}**")
+                c1,c2,c3 = st.columns(3)
+                c1.metric("Suggested Margin", f"{plan['margin']:.4f} USDT")
+                c2.metric("Leverage ceiling", f"{plan['leverage']:.0f}x")
+                c3.metric("Position Value", f"{plan['notional']:.4f} USDT")
+                c4,c5,c6 = st.columns(3)
+                c4.metric("Max planned SL loss", f"{plan['risk']:.4f} USDT")
+                c5.metric("Entry", f"{item['Price']:.8g}")
+                c6.metric("Stop Loss", f"{item['Stop (ref)']:.8g}")
+                st.write(f"Targets: T1 {item['Target 1 (ref)']:.8g} · T2 {item['Target 2 (ref)']:.8g}")
+                st.caption("T3 and exchange-specific liquidation/fee calculations are not currently available in this scanner sizing panel.")
+            for item, reason in rejected:
+                st.warning(f"{item['Symbol']} {item['Signal']} — SKIP: {reason}")
+            if len(accepted) > 1:
+                st.info("Correlation caution: crypto majors often move together. Two positions can lose at the same time; combined risk is not independent.")
+        if candidates and not accepted and futures_balance > 0:
+            st.warning("No trade passed the balance/risk checks. Scanner recommends standing aside.")
 else:
     st.info("Market data tab open hai. Left side se symbols select karke **Scan market** dabao.")
     st.write("Spot uses public Binance data; Futures uses public OKX data. No API key or account login is required.")
