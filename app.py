@@ -24,6 +24,20 @@ st.set_page_config(page_title="AI Crypto Scanner", page_icon="📡", layout="wid
 st.title("📡 AI Crypto Scanner")
 st.caption("Spot: Binance public data • Futures: OKX USDT perpetual public data • Educational signal scanner")
 
+st.markdown("""
+<style>
+:root { color-scheme: dark; }
+.stApp { background: #07090d; color: #edf1f7; }
+[data-testid="stSidebar"] { background: #0b0e14; border-right: 1px solid #202633; }
+[data-testid="stMetric"] { background: #10151e; border: 1px solid #202a38; padding: 14px; border-radius: 14px; }
+div[data-testid="stExpander"] { background: #0d121a; border: 1px solid #202a38; border-radius: 12px; }
+.stButton > button { border-radius: 10px; border: 1px solid #2a3545; font-weight: 650; }
+[data-testid="stDataFrame"] { border: 1px solid #202a38; border-radius: 12px; overflow: hidden; }
+hr { border-color: #202a38; }
+.small-muted { color: #8c98aa; font-size: .82rem; }
+</style>
+""", unsafe_allow_html=True)
+
 st.warning("Signals are rule-based research alerts, not financial advice or guaranteed predictions. Crypto is high risk. Start with paper trading; never connect withdrawal-enabled API keys.")
 
 @st.cache_data(ttl=25, show_spinner=False)
