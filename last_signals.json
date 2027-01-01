@@ -1,8 +1,32 @@
 {
-  "BTCUSDT": "NO TRADE",
-  "ETHUSDT": "NO TRADE",
-  "BNBUSDT": "LONG",
-  "SOLUSDT": "LONG",
-  "XRPUSDT": "NO TRADE",
-  "DOGEUSDT": "SHORT"
+  "BTCUSDT": {
+    "signal": "SHORT",
+    "last_sent_signal": "SHORT",
+    "last_sent_at": 1798823959.7969847
+  },
+  "ETHUSDT": {
+    "signal": "NO TRADE",
+    "last_sent_signal": "",
+    "last_sent_at": 0
+  },
+  "BNBUSDT": {
+    "signal": "NO TRADE",
+    "last_sent_signal": "LONG",
+    "last_sent_at": 0
+  },
+  "SOLUSDT": {
+    "signal": "LONG",
+    "last_sent_signal": "LONG",
+    "last_sent_at": 0
+  },
+  "XRPUSDT": {
+    "signal": "NO TRADE",
+    "last_sent_signal": "",
+    "last_sent_at": 0
+  },
+  "DOGEUSDT": {
+    "signal": "SHORT",
+    "last_sent_signal": "SHORT",
+    "last_sent_at": 0
+  }
 }
