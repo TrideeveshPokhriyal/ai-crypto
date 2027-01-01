@@ -1,5 +1,6 @@
 import json
 import os
+import time
 import requests
 import pandas as pd
 from pathlib import Path
@@ -153,6 +154,7 @@ def notify(symbol, result):
     )
     response = session.post("https://ntfy.sh/" + TOPIC, data=body.encode("utf-8"),
         headers={"Title": f"AI Crypto: {symbol} {direction}", "Priority":"high",
+                 "Content-Type": "text/plain; charset=utf-8",
                  "Tags":"chart_with_downwards_trend" if direction == "SHORT" else "chart_with_upwards_trend"},
         timeout=15)
     response.raise_for_status()
@@ -163,22 +165,70 @@ def main():
     except Exception:
         state = {}
     changed = False
+    now = time.time()
+    cooldown_seconds = 30 * 60
+
     for symbol in SYMBOLS:
         try:
             result = scan(symbol)
             signal = result["signal"]
-            previous = state.get(symbol, "NO TRADE")
-            if signal in ("LONG", "SHORT") and signal != previous:
+
+            # Extra confirmation: aligned trend, adequate volume, and RSI
+            # must agree with the direction before a push alert is allowed.
+            confirmed = (
+                signal == "LONG" and result["up"] >= 3
+                and result["volx"] >= 1.0 and result["rsi"] >= 50
+            ) or (
+                signal == "SHORT" and result["down"] >= 3
+                and result["volx"] >= 1.0 and result["rsi"] <= 50
+            )
+            if signal in ("LONG", "SHORT") and not confirmed:
+                print(f"{symbol}: {signal} blocked - confirmation filters not met")
+                signal = "NO TRADE"
+                result["signal"] = signal
+                result["strength"] = "NO SIGNAL"
+
+            old = state.get(symbol, "NO TRADE")
+            if isinstance(old, dict):
+                previous = old.get("signal", "NO TRADE")
+                last_sent_signal = old.get("last_sent_signal", "")
+                last_sent_at = float(old.get("last_sent_at", 0) or 0)
+            else:
+                previous = old
+                last_sent_signal = old if old in ("LONG", "SHORT") else ""
+                last_sent_at = 0
+
+            should_send = (
+                signal in ("LONG", "SHORT")
+                and signal != previous
+                and (
+                    signal != last_sent_signal
+                    or now - last_sent_at >= cooldown_seconds
+                )
+            )
+
+            if should_send:
                 notify(symbol, result)
                 print(f"Sent {symbol} {signal}")
+                last_sent_signal = signal
+                last_sent_at = now
+            elif signal in ("LONG", "SHORT") and signal != previous:
+                print(f"{symbol}: duplicate {signal} suppressed by 30-minute cooldown")
             elif signal == "NO TRADE" and previous != "NO TRADE":
                 print(f"{symbol} returned to NO TRADE")
-            state[symbol] = signal
+
+            state[symbol] = {
+                "signal": signal,
+                "last_sent_signal": last_sent_signal,
+                "last_sent_at": last_sent_at
+            }
             changed = True
         except Exception as exc:
             print(f"{symbol}: ERROR: {exc}")
+
     if changed:
         STATE_FILE.write_text(json.dumps(state, indent=2) + "\n")
+
 
 if __name__ == "__main__":
     main()
