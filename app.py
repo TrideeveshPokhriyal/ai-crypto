@@ -266,9 +266,10 @@ if run:
                 c4.metric("Max planned SL loss", f"{plan['risk']:.4f} USDT")
                 c5.metric("Entry", f"{item['Price']:.8g}")
                 c6.metric("Stop Loss", f"{item['Stop (ref)']:.8g}")
-                st.write(f"Targets: T1 {item['Target 1 (ref)']:.8g} · T2 {item['Target 2 (ref)']:.8g}")
+                plan_entry = float(item["Price"])
+                st.write(f"Targets: T1 {item['Target 1 (ref)']:.8g} · T2 {item['Target 2 (ref)']:.8g} · T3 {item['Target 3 (ref)']:.8g}")
                 targets = [item.get("Target 1 (ref)"), item.get("Target 2 (ref)"), item.get("Target 3 (ref)")]
-                target_returns = [((float(t)-entry_price)/entry_price if item["Signal"] == "LONG" else (entry_price-float(t))/entry_price) * plan["notional"] for t in targets if t is not None]
+                target_returns = [((float(t)-plan_entry)/plan_entry if item["Signal"] == "LONG" else (plan_entry-float(t))/plan_entry) * plan["notional"] for t in targets if t is not None]
                 if target_returns:
                     st.write("Estimated gross P/L at targets: " + " · ".join(f"T{i+1}: +{p:.4f} USDT" for i,p in enumerate(target_returns)))
                 st.caption("Gross estimates exclude fees, funding, slippage and exchange liquidation rules. Reference levels are not execution instructions.")
