@@ -53,7 +53,7 @@ def metrics(symbol):
     tk = get("/api/v5/market/ticker", {"instId":i})
     if not oi or not fr or not tk:
         raise RuntimeError("Funding/OI/ticker unavailable")
-    return float(oi[0]["oi"]), float(fr[0]["fundingRate"]), float(tk[0]["last"])
+    return float(oi[0]["oiUsd"]), float(fr[0]["fundingRate"]), float(tk[0]["last"])
 
 def analyze(df):
     close = df["close"]
@@ -147,8 +147,8 @@ def notify(symbol, result):
         f"Trend up/down: {result['up']}/4 / {result['down']}/4\n"
         f"RSI 15m: {result['rsi']:.1f} | Volume x: {result['volx']:.2f}\n"
         f"{sweep_icon} Liquidity Sweep: {result['sweep']}\n"
-        f"Funding: {result['funding']:.6g}\n"
-        f"Open Interest: {result['oi']:.6g}\n"
+        f"Funding rate: {result['funding'] * 100:.6g}%\n"
+        f"Open Interest: ${result['oi']:,.2f} USD\n"
         f"------------------------------\n"
         "Rule-based research alert only. Verify live price; not a trade instruction."
     )
