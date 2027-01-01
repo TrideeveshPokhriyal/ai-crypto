@@ -133,12 +133,13 @@ def notify(symbol, result):
     t = [fmt(x) for x in result["targets"]]
     rr = "1:1 / 1:1.67 / 1:2.33"
     body = (
-        f"{symbol}  |  {direction}  |  Score {result['score']}\n"
+        f"{symbol}  |  {direction}  |  Score {result['score']}  |  {result['strength']}\\n"
         f"Entry (mark): {fmt(result['entry'])}\n"
         f"Stop Loss: {sl}\n"
         f"Target 1: {t[0]}\nTarget 2: {t[1]}\nTarget 3: {t[2]}\n"
         f"Risk/Reward approx: {rr}\n"
-        f"Trend up: {result['up']}/4 | RSI 15m: {result['rsi']:.1f} | Volume x: {result['volx']:.2f}\n"
+        f"Trend up/down: {result['up']}/4 / {result['down']}/4 | RSI 15m: {result['rsi']:.1f} | Volume x: {result['volx']:.2f}\\n"
+        f"Liquidity sweep: {result['sweep']}\\n"
         f"Funding: {result['funding']:.6g} | Open interest: {result['oi']:.6g}\n"
         "Rule-based research alert only. Verify live price; not a trade instruction."
     )
