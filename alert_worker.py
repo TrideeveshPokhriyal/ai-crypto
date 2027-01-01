@@ -173,20 +173,9 @@ def main():
             result = scan(symbol)
             signal = result["signal"]
 
-            # Extra confirmation: aligned trend, adequate volume, and RSI
-            # must agree with the direction before a push alert is allowed.
-            confirmed = (
-                signal == "LONG" and result["up"] >= 3
-                and result["volx"] >= 1.0 and result["rsi"] >= 50
-            ) or (
-                signal == "SHORT" and result["down"] >= 3
-                and result["volx"] >= 1.0 and result["rsi"] <= 50
-            )
-            if signal in ("LONG", "SHORT") and not confirmed:
-                print(f"{symbol}: {signal} blocked - confirmation filters not met")
-                signal = "NO TRADE"
-                result["signal"] = signal
-                result["strength"] = "NO SIGNAL"
+            # The score threshold and fresh-sweep veto in scan() are the
+            # confirmation rules. Do not apply a second stricter gate here;
+            # it caused valid scanner signals to be silently discarded.
 
             old = state.get(symbol, "NO TRADE")
             if isinstance(old, dict):
