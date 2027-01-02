@@ -5,7 +5,7 @@
     "last_sent_at": 1798874753.323148
   },
   "ETHUSDT": {
-    "signal": "SHORT",
+    "signal": "NO TRADE",
     "last_sent_signal": "SHORT",
     "last_sent_at": 1798884868.784819
   },
@@ -20,12 +20,12 @@
     "last_sent_at": 1798880349.8071952
   },
   "XRPUSDT": {
-    "signal": "SHORT",
+    "signal": "NO TRADE",
     "last_sent_signal": "SHORT",
     "last_sent_at": 1798884868.784819
   },
   "DOGEUSDT": {
-    "signal": "SHORT",
+    "signal": "NO TRADE",
     "last_sent_signal": "SHORT",
     "last_sent_at": 1798884868.784819
   }
