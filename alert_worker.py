@@ -154,7 +154,7 @@ def notify(symbol, result, plan):
         f"🎯 TARGET 3  {t[2]}\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
         + (f"TRADE PLAN APPROVED\nMARGIN {plan['margin']:.4f} USDT\nPOSITION {plan['notional']:.4f} USDT at {LEVERAGE_CEILING:.0f}x\nMAX SL LOSS {plan['risk']:.4f} USDT\nBALANCE LEFT {plan['remaining']:.4f} USDT\n" if plan["approved"] else "TRADE PLAN SKIP: " + plan["reason"] + "\n")
-        + f"--------------------\\n"
+        + f"--------------------\n"
         f"TREND       ↑ {result['up']}/4  •  ↓ {result['down']}/4\n"
         f"RSI 15m     {result['rsi']:.1f}   |   VOL {result['volx']:.2f}x\n"
         f"{sweep_icon} SWEEP       {result['sweep']}\n"
@@ -271,15 +271,15 @@ def self_test():
         raise RuntimeError("Sizing self-test failed: margin/risk cap")
     remaining = max(0.0, FUTURES_BALANCE_USDT - margin)
     body = (
-        "CRYPTO RADAR • SYSTEM TEST (NO LIVE TRADE)\\n"
-        "ntfy delivery: PASS (server accepted request)\\n"
-        "Automatic sizing: PASS\\n"
-        f"Test balance: {FUTURES_BALANCE_USDT:.4f} USDT\\n"
-        f"Risk limit: {risk:.4f} USDT\\n"
-        f"Position notional: {notional:.4f} USDT\\n"
-        f"Margin at {LEVERAGE_CEILING:.0f}x: {margin:.4f} USDT\\n"
-        f"Max SL loss: {risk:.4f} USDT\\n"
-        f"Balance after margin: {remaining:.4f} USDT\\n"
+        "CRYPTO RADAR • SYSTEM TEST (NO LIVE TRADE)\n"
+        "ntfy delivery: PASS (server accepted request)\n"
+        "Automatic sizing: PASS\n"
+        f"Test balance: {FUTURES_BALANCE_USDT:.4f} USDT\n"
+        f"Risk limit: {risk:.4f} USDT\n"
+        f"Position notional: {notional:.4f} USDT\n"
+        f"Margin at {LEVERAGE_CEILING:.0f}x: {margin:.4f} USDT\n"
+        f"Max SL loss: {risk:.4f} USDT\n"
+        f"Balance after margin: {remaining:.4f} USDT\n"
         "Synthetic test values only. No order was placed."
     )
     response = session.post(
