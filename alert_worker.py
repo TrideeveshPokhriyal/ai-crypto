@@ -156,7 +156,7 @@ def notify(symbol, result):
         "RESEARCH ALERT • Verify live price. Not a trade instruction."
     )
     response = session.post("https://ntfy.sh/" + TOPIC, data=body.encode("utf-8"),
-        headers={"Title": f"{'🔴' if direction == 'SHORT' else '🟢'} {symbol}  {direction}",
+        headers={"Title": f"{direction} | {symbol}",
                  "Priority":"high", "Content-Type":"text/plain; charset=utf-8",
                  "Tags":"chart_with_downwards_trend" if direction == "SHORT" else "chart_with_upwards_trend"},
         timeout=15)
