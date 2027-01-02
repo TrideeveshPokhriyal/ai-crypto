@@ -10,9 +10,9 @@
     "last_sent_at": 1798857275.044714
   },
   "BNBUSDT": {
-    "signal": "NO TRADE",
+    "signal": "SHORT",
     "last_sent_signal": "SHORT",
-    "last_sent_at": 1798857275.044714
+    "last_sent_at": 1798859555.3688257
   },
   "SOLUSDT": {
     "signal": "SHORT",
