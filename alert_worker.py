@@ -153,6 +153,8 @@ def notify(symbol, result, plan):
         f"🎯 TARGET 2  {t[1]}\n"
         f"🎯 TARGET 3  {t[2]}\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
+        + (f"TRADE PLAN APPROVED\nMARGIN {plan['margin']:.4f} USDT\nPOSITION {plan['notional']:.4f} USDT at {LEVERAGE_CEILING:.0f}x\nMAX SL LOSS {plan['risk']:.4f} USDT\nBALANCE LEFT {plan['remaining']:.4f} USDT\n" if plan["approved"] else "TRADE PLAN SKIP: " + plan["reason"] + "\n")
+        + f"--------------------\\n"
         f"TREND       ↑ {result['up']}/4  •  ↓ {result['down']}/4\n"
         f"RSI 15m     {result['rsi']:.1f}   |   VOL {result['volx']:.2f}x\n"
         f"{sweep_icon} SWEEP       {result['sweep']}\n"
