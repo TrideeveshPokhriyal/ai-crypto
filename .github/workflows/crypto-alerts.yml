@@ -28,6 +28,8 @@ jobs:
       - name: Install dependencies
         run: pip install requests pandas
       - name: Scan Futures and send push alerts
+        env:
+          FUTURES_BALANCE_USDT: ${{ secrets.FUTURES_BALANCE_USDT }}
         run: python alert_worker.py
       - name: Save signal state
         run: |
