@@ -5,12 +5,12 @@
     "last_sent_at": 1798857275.044714
   },
   "ETHUSDT": {
-    "signal": "SHORT",
+    "signal": "NO TRADE",
     "last_sent_signal": "SHORT",
     "last_sent_at": 1798857275.044714
   },
   "BNBUSDT": {
-    "signal": "SHORT",
+    "signal": "NO TRADE",
     "last_sent_signal": "SHORT",
     "last_sent_at": 1798857275.044714
   },
