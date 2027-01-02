@@ -5,9 +5,9 @@
     "last_sent_at": 1798874753.323148
   },
   "ETHUSDT": {
-    "signal": "NO TRADE",
+    "signal": "SHORT",
     "last_sent_signal": "SHORT",
-    "last_sent_at": 1798865852.5233057
+    "last_sent_at": 1798884868.784819
   },
   "BNBUSDT": {
     "signal": "NO TRADE",
@@ -20,13 +20,13 @@
     "last_sent_at": 1798880349.8071952
   },
   "XRPUSDT": {
-    "signal": "NO TRADE",
+    "signal": "SHORT",
     "last_sent_signal": "SHORT",
-    "last_sent_at": 1798880349.8071952
+    "last_sent_at": 1798884868.784819
   },
   "DOGEUSDT": {
-    "signal": "NO TRADE",
+    "signal": "SHORT",
     "last_sent_signal": "SHORT",
-    "last_sent_at": 1798880349.8071952
+    "last_sent_at": 1798884868.784819
   }
 }
