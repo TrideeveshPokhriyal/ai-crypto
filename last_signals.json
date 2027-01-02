@@ -1,8 +1,8 @@
 {
   "BTCUSDT": {
-    "signal": "NO TRADE",
+    "signal": "SHORT",
     "last_sent_signal": "SHORT",
-    "last_sent_at": 1798874753.323148
+    "last_sent_at": 1798900775.3542898
   },
   "ETHUSDT": {
     "signal": "NO TRADE",
