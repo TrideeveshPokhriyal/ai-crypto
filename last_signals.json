@@ -10,22 +10,22 @@
     "last_sent_at": 1798865852.5233057
   },
   "BNBUSDT": {
-    "signal": "SHORT",
+    "signal": "NO TRADE",
     "last_sent_signal": "SHORT",
     "last_sent_at": 1798870750.667548
   },
   "SOLUSDT": {
-    "signal": "SHORT",
+    "signal": "NO TRADE",
     "last_sent_signal": "SHORT",
     "last_sent_at": 1798880349.8071952
   },
   "XRPUSDT": {
-    "signal": "SHORT",
+    "signal": "NO TRADE",
     "last_sent_signal": "SHORT",
     "last_sent_at": 1798880349.8071952
   },
   "DOGEUSDT": {
-    "signal": "SHORT",
+    "signal": "NO TRADE",
     "last_sent_signal": "SHORT",
     "last_sent_at": 1798880349.8071952
   }
