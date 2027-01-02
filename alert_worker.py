@@ -254,5 +254,48 @@ def main():
         STATE_FILE.write_text(json.dumps(state, indent=2) + "\n")
 
 
+def self_test():
+    # Synthetic 1% stop-distance test: verifies sizing and ntfy delivery only.
+    if FUTURES_BALANCE_USDT <= 0:
+        raise RuntimeError("FUTURES_BALANCE_USDT secret is missing or zero")
+    entry, sl = 100.0, 99.0
+    stop_fraction = abs(sl - entry) / entry
+    risk_cap = FUTURES_BALANCE_USDT * PORTFOLIO_RISK_CAP_PCT / 100.0
+    trade_risk_cap = FUTURES_BALANCE_USDT * RISK_PER_TRADE_PCT / 100.0
+    margin_cap = FUTURES_BALANCE_USDT * MAX_MARGIN_USAGE_PCT / 100.0
+    risk = min(trade_risk_cap, risk_cap)
+    notional = risk / stop_fraction
+    margin = notional / LEVERAGE_CEILING
+    approved = margin <= margin_cap and risk > 0
+    if not approved:
+        raise RuntimeError("Sizing self-test failed: margin/risk cap")
+    remaining = max(0.0, FUTURES_BALANCE_USDT - margin)
+    body = (
+        "CRYPTO RADAR • SYSTEM TEST (NO LIVE TRADE)\\n"
+        "ntfy delivery: PASS (server accepted request)\\n"
+        "Automatic sizing: PASS\\n"
+        f"Test balance: {FUTURES_BALANCE_USDT:.4f} USDT\\n"
+        f"Risk limit: {risk:.4f} USDT\\n"
+        f"Position notional: {notional:.4f} USDT\\n"
+        f"Margin at {LEVERAGE_CEILING:.0f}x: {margin:.4f} USDT\\n"
+        f"Max SL loss: {risk:.4f} USDT\\n"
+        f"Balance after margin: {remaining:.4f} USDT\\n"
+        "Synthetic test values only. No order was placed."
+    )
+    response = session.post(
+        "https://ntfy.sh/" + TOPIC,
+        data=body.encode("utf-8"),
+        headers={"Title": "Crypto Radar | SYSTEM TEST", "Priority": "high",
+                 "Content-Type": "text/plain; charset=utf-8", "Tags": "white_check_mark"},
+        timeout=15,
+    )
+    response.raise_for_status()
+    print(f"SELF-TEST PASS: ntfy HTTP {response.status_code}; sizing approved; margin={margin:.4f}; risk={risk:.4f}")
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+    if "--self-test" in sys.argv:
+        self_test()
+    else:
+        main()
