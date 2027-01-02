@@ -10,6 +10,12 @@ TOPIC = "ai-crypto-alerts-7f3c91b8d2e64a5f"
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT"]
 TFS = {"5m": "5m", "15m": "15m", "1h": "1H", "4h": "4H"}
 STATE_FILE = Path("last_signals.json")
+FUTURES_BALANCE_USDT = float(os.getenv("FUTURES_BALANCE_USDT", "22.26"))
+RISK_PER_TRADE_PCT = 0.5
+PORTFOLIO_RISK_CAP_PCT = 1.0
+MAX_MARGIN_USAGE_PCT = 50.0
+MAX_POSITIONS = 2
+LEVERAGE_CEILING = 2.0
 session = requests.Session()
 session.headers.update({"User-Agent": "Mozilla/5.0 crypto-alert-scanner/1.0"})
 
@@ -128,7 +134,7 @@ def scan(symbol):
 def fmt(v):
     return f"{v:.8g}"
 
-def notify(symbol, result):
+def notify(symbol, result, plan):
     direction = result["signal"]
     sl = fmt(result["sl"])
     t = [fmt(x) for x in result["targets"]]
@@ -170,6 +176,12 @@ def main():
     changed = False
     now = time.time()
     cooldown_seconds = 30 * 60
+    used_risk = 0.0
+    used_margin = 0.0
+    accepted_positions = 0
+    risk_cap = FUTURES_BALANCE_USDT * PORTFOLIO_RISK_CAP_PCT / 100.0
+    trade_risk_cap = FUTURES_BALANCE_USDT * RISK_PER_TRADE_PCT / 100.0
+    margin_cap = FUTURES_BALANCE_USDT * MAX_MARGIN_USAGE_PCT / 100.0
 
     for symbol in SYMBOLS:
         try:
@@ -200,8 +212,26 @@ def main():
             )
 
             if should_send:
-                notify(symbol, result)
-                print(f"Sent {symbol} {signal}")
+                stop_fraction = abs(float(result["sl"]) - float(result["entry"])) / max(float(result["entry"]), 1e-12)
+                risk = min(trade_risk_cap, risk_cap - used_risk)
+                notional = risk / stop_fraction if stop_fraction > 0 and risk > 0 else 0.0
+                margin = notional / LEVERAGE_CEILING
+                plan = {"approved": False, "reason": "Balance/risk limit"}
+                if FUTURES_BALANCE_USDT > 0 and stop_fraction > 0 and accepted_positions < MAX_POSITIONS and risk > 0 and margin <= margin_cap - used_margin:
+                    used_risk += risk
+                    used_margin += margin
+                    accepted_positions += 1
+                    plan = {"approved": True, "risk": risk, "notional": notional, "margin": margin, "remaining": max(0.0, FUTURES_BALANCE_USDT - used_margin)}
+                elif FUTURES_BALANCE_USDT <= 0:
+                    plan["reason"] = "Futures balance not configured"
+                elif accepted_positions >= MAX_POSITIONS:
+                    plan["reason"] = "Maximum 2 positions reached"
+                elif risk <= 0:
+                    plan["reason"] = "Portfolio risk cap reached"
+                elif margin > margin_cap - used_margin:
+                    plan["reason"] = "50% margin-use cap would be exceeded"
+                notify(symbol, result, plan)
+                print(f"Sent {symbol} {signal} sizing={'APPROVED' if plan['approved'] else 'SKIP'}")
                 last_sent_signal = signal
                 last_sent_at = now
             elif signal in ("LONG", "SHORT") and signal != previous:
